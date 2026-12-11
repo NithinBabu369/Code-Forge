@@ -10,7 +10,7 @@ from fastapi import Depends
 from app.rate_limiter import check_rate_limit
 
 from sqlalchemy.orm import Session
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 
 from app.schemas import (
@@ -21,7 +21,7 @@ from app.schemas import (
 )
 
 from app.runner import code_runner
-from app.database import get_db
+from app.database import get_db, engine
 from app.models import Snippet
 
 
@@ -58,12 +58,37 @@ def health_check():
 
 @app.get("/health/services")
 def services_health_check():
-    redis_status = check_redis_connection()
+
+    # Check PostgreSQL.
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+
+        postgres_status = "healthy"
+
+    except Exception:
+        postgres_status = "unavailable"
+
+    # Check Redis.
+    redis_status = (
+        "healthy"
+        if check_redis_connection()
+        else "unavailable"
+    )
+
+    # Determine overall service status.
+    overall_status = (
+        "healthy"
+        if postgres_status == "healthy" and redis_status == "healthy"
+        else "degraded"
+    )
 
     return {
         "application": "CodeForge IDE",
+        "status": overall_status,
         "services": {
-            "redis": "healthy" if redis_status else "unavailable",
+            "postgresql": postgres_status,
+            "redis": redis_status,
         }
     }
 

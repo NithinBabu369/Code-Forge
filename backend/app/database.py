@@ -1,35 +1,47 @@
 
 import os
+from pathlib import Path
 
+from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 
-# Read the database URL from an environment variable.
-# If it is not provided, use our local development database.
+
+# Locate the .env file in the project root.
+ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+
+# Load environment variables.
+load_dotenv(ENV_FILE)
+
+
+# Read the database URL.
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
     "postgresql+psycopg://codeforge:codeforge_dev_password@localhost:5432/codeforge_db",
 )
 
-# Create the connection between Python and PostgreSQL.
+
+# Create the PostgreSQL connection.
 engine = create_engine(
     DATABASE_URL,
     pool_pre_ping=True,
 )
 
-# Create a factory that will provide database sessions.
+
+# Create the database session factory.
 SessionLocal = sessionmaker(
     autocommit=False,
     autoflush=False,
     bind=engine,
 )
 
-# Every database model will inherit from this class.
+
+# Base class for database models.
 class Base(DeclarativeBase):
     pass
 
 
-# FastAPI will use this function to obtain a database session.
+# Provide database sessions to FastAPI.
 def get_db():
     db = SessionLocal()
 
